@@ -12,7 +12,9 @@
       "Bash(/c/Users/joshy/.config/herd/bin/php.bat artisan:*)",
       "Bash(curl:*)",
       "Bash(/c/Users/joshy/.config/herd/bin/php.bat test_query.php)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git rm:*)"
     ],
     "deny": [],
     "ask": []

@@ -19,7 +19,7 @@
               <div class="flex justify-between items-center mb-3">
                 <h3>{{ request.ticket_number }}</h3>
                 <div>
-                  <span :class="`badge badge-${request.status}`">{{ request.status }}</span>
+                  <span :class="badge badge-${request.status}`">{{ request.status }}</span>
                 </div>
               </div>
 
