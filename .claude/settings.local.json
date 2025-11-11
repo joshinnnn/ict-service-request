@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(test:*)",
+      "Bash(php:*)",
+      "Bash(where:*)",
+      "Bash(copy .env.example .env)",
+      "Bash(composer install:*)",
+      "Bash(/c/Users/joshy/.config/herd/bin/composer.bat install)",
+      "Bash(/c/Users/joshy/.config/herd/bin/composer.bat install --no-scripts)",
+      "Bash(/c/Users/joshy/.config/herd/bin/php.bat artisan package:discover --ansi)",
+      "Bash(/c/Users/joshy/.config/herd/bin/php.bat artisan:*)",
+      "Bash(curl:*)",
+      "Bash(/c/Users/joshy/.config/herd/bin/php.bat test_query.php)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
