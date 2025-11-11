@@ -11,7 +11,8 @@
       "Bash(/c/Users/joshy/.config/herd/bin/php.bat artisan package:discover --ansi)",
       "Bash(/c/Users/joshy/.config/herd/bin/php.bat artisan:*)",
       "Bash(curl:*)",
-      "Bash(/c/Users/joshy/.config/herd/bin/php.bat test_query.php)"
+      "Bash(/c/Users/joshy/.config/herd/bin/php.bat test_query.php)",
+      "Bash(git add:*)"
     ],
     "deny": [],
     "ask": []
