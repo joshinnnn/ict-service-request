@@ -26,7 +26,6 @@
             type="password"
             id="password"
             v-model="credentials.password"
-            required
             placeholder="Enter your password"
           />
         </div>

@@ -19,7 +19,7 @@
               <div class="flex justify-between items-center mb-3">
                 <h3>{{ request.ticket_number }}</h3>
                 <div>
-                  <span :class="badge badge-${request.status}`">{{ request.status }}</span>
+                  <span :class="`badge badge-${request.status}`">{{ request.status }}</span>
                 </div>
               </div>
 
@@ -58,11 +58,6 @@
               <div v-if="request.resolved_at" class="mb-3">
                 <strong>Date Resolved:</strong>
                 <p>{{ formatDate(request.resolved_at) }}</p>
-              </div>
-
-              <div v-if="request.closed_at" class="mb-3">
-                <strong>Date Closed:</strong>
-                <p>{{ formatDate(request.closed_at) }}</p>
               </div>
             </div>
 
@@ -119,7 +114,6 @@
                   <option value="pending">Pending</option>
                   <option value="in_progress">In Progress</option>
                   <option value="resolved">Resolved</option>
-                  <option value="closed">Closed</option>
                 </select>
               </div>
 

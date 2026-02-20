@@ -23,12 +23,10 @@ class ServiceRequest extends Model
         'status',
         'assigned_to',
         'resolved_at',
-        'closed_at',
     ];
 
     protected $casts = [
         'resolved_at' => 'datetime',
-        'closed_at' => 'datetime',
     ];
 
     protected static function boot()

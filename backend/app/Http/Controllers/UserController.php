@@ -40,19 +40,25 @@ class UserController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Determine password requirement based on role
+        $isUserRole = $request->input('role_id') == 3; // User role ID
+        
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8',
+            'password' => $isUserRole ? 'nullable|string|min:8' : 'required|string|min:8',
             'role_id' => 'required|exists:roles,id',
             'division' => 'nullable|string',
             'is_active' => 'sometimes|boolean',
         ]);
 
+        // If no password provided for User role, generate a temporary placeholder
+        $password = $validated['password'] ?? bin2hex(random_bytes(8));
+
         $user = User::create([
             ...$validated,
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($password),
         ]);
 
         return response()->json([

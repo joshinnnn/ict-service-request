@@ -40,6 +40,20 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function passwordlessLogin(email) {
+    try {
+      const response = await api.post('/passwordless-login', { email })
+      setAuthData(response.data)
+      router.push('/dashboard')
+      return { success: true }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Passwordless login failed'
+      }
+    }
+  }
+
   async function logout() {
     try {
       await api.post('/logout')
@@ -95,6 +109,7 @@ export const useAuthStore = defineStore('auth', () => {
     isUser,
     register,
     login,
+    passwordlessLogin,
     logout,
     checkAuth
   }

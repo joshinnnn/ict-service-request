@@ -107,7 +107,7 @@ class ServiceRequestController extends Controller
         $serviceRequest = ServiceRequest::findOrFail($id);
 
         $validated = $request->validate([
-            'status' => 'sometimes|in:pending,in_progress,resolved,closed',
+            'status' => 'sometimes|in:pending,in_progress,resolved',
             'assigned_to' => 'sometimes|nullable|exists:users,id',
             'resolved_at' => 'sometimes|nullable|date',
         ]);
@@ -129,8 +129,6 @@ class ServiceRequestController extends Controller
                 $serviceRequest->update([
                     'resolved_at' => isset($validated['resolved_at']) ? $validated['resolved_at'] : now()
                 ]);
-            } elseif ($validated['status'] === 'closed') {
-                $serviceRequest->update(['closed_at' => now()]);
             }
         }
 
@@ -188,12 +186,71 @@ class ServiceRequestController extends Controller
             $baseQuery->where('division', $user->division);
         }
 
+        // Check for custom date range first
+        $hasCustomDateRange = $request->filled('start_date') && $request->filled('end_date');
+        
+        if ($hasCustomDateRange) {
+            // Use custom date range
+            try {
+                $startDate = \Carbon\Carbon::parse($request->input('start_date'))->startOfDay();
+                $endDate = \Carbon\Carbon::parse($request->input('end_date'))->endOfDay();
+                $dateRange = ['start' => $startDate, 'end' => $endDate];
+            } catch (\Exception $e) {
+                return response()->json(['error' => 'Invalid date format'], 400);
+            }
+        } else {
+            // Use period-based filtering
+            $period = $request->input('period', 'all'); // all, year, quarter, month, week, day
+            $now = now();
+
+            // Helper function to get date range based on period
+            $getDateRange = function() use ($period, $now) {
+                switch ($period) {
+                    case 'day':
+                        return [
+                            'start' => $now->copy()->startOfDay(),
+                            'end' => $now->copy()->endOfDay()
+                        ];
+                    case 'week':
+                        return [
+                            'start' => $now->copy()->startOfWeek(),
+                            'end' => $now->copy()->endOfWeek()
+                        ];
+                    case 'month':
+                        return [
+                            'start' => $now->copy()->startOfMonth(),
+                            'end' => $now->copy()->endOfMonth()
+                        ];
+                    case 'quarter':
+                        $quarter = ceil($now->month / 3);
+                        $startMonth = ($quarter - 1) * 3 + 1;
+                        $endMonth = $quarter * 3;
+                        return [
+                            'start' => $now->copy()->month($startMonth)->startOfMonth(),
+                            'end' => $now->copy()->month($endMonth)->endOfMonth()
+                        ];
+                    case 'year':
+                        return [
+                            'start' => $now->copy()->startOfYear(),
+                            'end' => $now->copy()->endOfYear()
+                        ];
+                    default:
+                        return null; // no date filtering
+                }
+            };
+
+            $dateRange = $getDateRange();
+        }
+
+        // Apply date-based filtering to base query for created records
+        if ($dateRange) {
+            $baseQuery->whereBetween('created_at', [$dateRange['start'], $dateRange['end']]);
+        }
+
         $statistics = [
             'total' => (clone $baseQuery)->count(),
             'pending' => (clone $baseQuery)->where('status', 'pending')->count(),
             'in_progress' => (clone $baseQuery)->where('status', 'in_progress')->count(),
-            'resolved' => (clone $baseQuery)->where('status', 'resolved')->count(),
-            'closed' => (clone $baseQuery)->where('status', 'closed')->count(),
             'by_task_type' => (clone $baseQuery)
                 ->select('ict_task_requested', DB::raw('count(*) as count'))
                 ->groupBy('ict_task_requested')
@@ -203,6 +260,24 @@ class ServiceRequestController extends Controller
                 ->groupBy('division')
                 ->get(),
         ];
+
+        // For resolved requests, use resolved_at date if period filtering is enabled
+        if ($dateRange) {
+            $statistics['resolved'] = ServiceRequest::where('status', 'resolved')
+                ->whereBetween('resolved_at', [$dateRange['start'], $dateRange['end']])
+                ->when(!$user->isAdmin(), function ($q) use ($user) {
+                    if ($user->isITPersonnel()) {
+                        // IT Personnel can see all
+                    } elseif ($user->isUser()) {
+                        // Regular users see their division
+                        return $q->where('division', $user->division);
+                    }
+                })
+                ->count();
+        } else {
+            // For 'all' period, just count resolved regardless of resolved_at date
+            $statistics['resolved'] = (clone $baseQuery)->where('status', 'resolved')->count();
+        }
 
         return response()->json($statistics);
     }

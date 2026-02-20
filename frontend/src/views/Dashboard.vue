@@ -55,7 +55,6 @@
               <option value="pending">Pending</option>
               <option value="in_progress">In Progress</option>
               <option value="resolved">Resolved</option>
-              <option value="closed">Closed</option>
             </select>
           </div>
         </div>
@@ -154,7 +153,7 @@ const fetchRequests = async () => {
 }
 
 const fetchStatistics = async () => {
-  const result = await serviceRequestStore.fetchStatistics()
+  const result = await serviceRequestStore.fetchStatistics({ period: 'year' })
   if (result.success) {
     stats.value = result.data
   }

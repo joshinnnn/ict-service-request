@@ -59,11 +59,6 @@ class ServiceRequestNotification extends Notification
                     ->line('Ticket Number: ' . $this->serviceRequest->ticket_number)
                     ->line('Task/Problem: ' . $this->serviceRequest->ict_task_requested);
                 break;
-
-            case 'closed':
-                $mailMessage->line('Your ICT service request has been closed.')
-                    ->line('Ticket Number: ' . $this->serviceRequest->ticket_number);
-                break;
         }
 
         if ($this->message) {
@@ -83,7 +78,6 @@ class ServiceRequestNotification extends Notification
             'status_updated' => 'ICT Request Status Updated',
             'assigned' => 'ICT Request Assigned',
             'resolved' => 'ICT Request Resolved',
-            'closed' => 'ICT Request Closed',
         ];
 
         return ($subjects[$this->action] ?? 'ICT Request Update') . ' - ' . $this->serviceRequest->ticket_number;

@@ -5,9 +5,14 @@
       <div class="card">
         <div class="flex justify-between items-center mb-3">
           <h2>User Management</h2>
-          <button @click="showModal = true" class="btn btn-primary">
-            Add User
-          </button>
+          <div style="display: flex; gap: 8px;">
+            <button @click="showBulkModal = true" class="btn btn-secondary">
+              Bulk Import
+            </button>
+            <button @click="showModal = true" class="btn btn-primary">
+              Add User
+            </button>
+          </div>
         </div>
 
         <!-- Filters -->
@@ -196,6 +201,120 @@
         </div>
       </div>
     </div>
+
+    <!-- Bulk Import Modal -->
+    <div v-if="showBulkModal" class="modal-overlay" @click.self="closeBulkModal">
+      <div class="modal" style="max-width: 700px;">
+        <div class="modal-header">
+          <h3>Bulk User Import</h3>
+          <button @click="closeBulkModal" style="background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div v-if="bulkError" class="alert alert-error mb-3">
+            {{ bulkError }}
+          </div>
+
+          <div v-if="bulkSuccess" class="alert alert-success mb-3">
+            {{ bulkSuccess }}
+          </div>
+
+          <div class="form-group">
+            <label style="font-weight: 500; margin-bottom: 8px; display: block;">CSV Format (one user per row):</label>
+            <p style="font-size: 13px; color: #666; margin-bottom: 12px;">
+              <strong>Required columns:</strong> first_name, last_name, email, role_id, division
+            </p>
+            <p style="font-size: 13px; color: #666; margin-bottom: 12px;">
+              <strong>Example:</strong> John,Doe,john@example.com,3,AD-Proper
+            </p>
+            <textarea
+              v-model="bulkImportData"
+              placeholder="Paste CSV data here (comma-separated: first_name, last_name, email, role, division)&#10;Example:&#10;John,Doe,john@ictservice.local,user,AD-Proper&#10;Jane,Smith,jane@ictservice.local,it_personnel,ORD-ICTU"
+              style="width: 100%; height: 150px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-family: monospace; font-size: 12px;"
+            />
+          </div>
+
+          <div class="form-group">
+            <label style="font-weight: 500; margin-bottom: 8px; display: block;">Or Upload CSV File:</label>
+            <input
+              type="file"
+              accept=".csv"
+              @change="handleFileUpload"
+              style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer;"
+            />
+          </div>
+
+          <div style="background-color: #f5f5f5; padding: 12px; border-radius: 4px; margin-bottom: 16px;">
+            <label style="font-weight: 500; display: block; margin-bottom: 8px;">Role Mapping:</label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px;">
+              <div>
+                <span style="color: #666;">Enter:</span> <code>admin</code><br/>
+                <span style="color: #666;">Or ID:</span> <code>1</code>
+              </div>
+              <div>
+                <span style="color: #666;">= Admin</span>
+              </div>
+              <div>
+                <span style="color: #666;">Enter:</span> <code>it_personnel</code> or <code>it</code><br/>
+                <span style="color: #666;">Or ID:</span> <code>2</code>
+              </div>
+              <div>
+                <span style="color: #666;">= IT Personnel</span>
+              </div>
+              <div>
+                <span style="color: #666;">Enter:</span> <code>user</code><br/>
+                <span style="color: #666;">Or ID:</span> <code>3</code>
+              </div>
+              <div>
+                <span style="color: #666;">= User</span>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="bulkProgress > 0 && bulkProgress < 100" class="form-group">
+            <label>Progress:</label>
+            <div style="width: 100%; height: 24px; background-color: #e0e0e0; border-radius: 4px; overflow: hidden;">
+              <div
+                :style="{
+                  width: `${bulkProgress}%`,
+                  height: '100%',
+                  backgroundColor: '#4CAF50',
+                  transition: 'width 0.3s ease',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  fontSize: '12px',
+                  fontWeight: 'bold'
+                }"
+              >
+                {{ bulkProgress }}%
+              </div>
+            </div>
+          </div>
+
+          <div v-if="bulkResults.length > 0" class="form-group">
+            <label style="font-weight: 500; margin-bottom: 8px; display: block;">Results:</label>
+            <div style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 8px;">
+              <div v-for="(result, idx) in bulkResults" :key="idx" style="font-size: 13px; padding: 4px; border-bottom: 1px solid #eee;">
+                <span v-if="result.success" style="color: #388e3c; font-weight: 500;">✓</span>
+                <span v-else style="color: #d32f2f; font-weight: 500;">✗</span>
+                {{ result.email }}: {{ result.message }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button @click="closeBulkModal" class="btn btn-secondary" :disabled="bulkImporting">Cancel</button>
+          <button
+            @click="processBulkImport"
+            class="btn btn-primary"
+            :disabled="!bulkImportData.trim() || bulkImporting"
+          >
+            {{ bulkImporting ? 'Importing...' : 'Import Users' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -214,6 +333,14 @@ const showModal = ref(false)
 const editingUser = ref(null)
 const saving = ref(false)
 const modalError = ref('')
+
+const showBulkModal = ref(false)
+const bulkImportData = ref('')
+const bulkImporting = ref(false)
+const bulkError = ref('')
+const bulkSuccess = ref('')
+const bulkProgress = ref(0)
+const bulkResults = ref([])
 
 const filters = ref({
   search: '',
@@ -321,5 +448,130 @@ const closeModal = () => {
     password: '',
     is_active: true
   }
+}
+
+const handleFileUpload = (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    bulkImportData.value = e.target.result
+  }
+  reader.readAsText(file)
+}
+
+const mapRoleToId = (role) => {
+  const roleMap = {
+    'admin': '1',
+    'it_personnel': '2',
+    'it': '2',
+    'user': '3',
+    '1': '1',
+    '2': '2',
+    '3': '3'
+  }
+  return roleMap[role.toLowerCase().trim()] || null
+}
+
+const processBulkImport = async () => {
+  bulkError.value = ''
+  bulkSuccess.value = ''
+  bulkResults.value = []
+  bulkProgress.value = 0
+
+  const lines = bulkImportData.value
+    .trim()
+    .split('\n')
+    .filter(line => line.trim().length > 0)
+
+  if (lines.length === 0) {
+    bulkError.value = 'No data to import'
+    return
+  }
+
+  bulkImporting.value = true
+  const results = []
+  let successCount = 0
+
+  for (let i = 0; i < lines.length; i++) {
+    const parts = lines[i].split(',').map(p => p.trim())
+
+    if (parts.length < 5) {
+      results.push({
+        email: parts[2] || 'Unknown',
+        success: false,
+        message: 'Invalid format - expected: first_name, last_name, email, role, division'
+      })
+      bulkProgress.value = Math.round(((i + 1) / lines.length) * 100)
+      bulkResults.value = [...results]
+      continue
+    }
+
+    const [firstName, lastName, email, role, division] = parts
+    const roleId = mapRoleToId(role)
+
+    if (!roleId) {
+      results.push({
+        email,
+        success: false,
+        message: `Invalid role: ${role}`
+      })
+      bulkProgress.value = Math.round(((i + 1) / lines.length) * 100)
+      bulkResults.value = [...results]
+      continue
+    }
+
+    const userData = {
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      role_id: roleId,
+      division,
+      is_active: true
+    }
+
+    try {
+      const result = await userStore.createUser(userData)
+      if (result.success) {
+        results.push({
+          email,
+          success: true,
+          message: 'Created successfully'
+        })
+        successCount++
+      } else {
+        results.push({
+          email,
+          success: false,
+          message: result.message
+        })
+      }
+    } catch (error) {
+      results.push({
+        email,
+        success: false,
+        message: error.message
+      })
+    }
+
+    bulkProgress.value = Math.round(((i + 1) / lines.length) * 100)
+    bulkResults.value = [...results]
+  }
+
+  bulkImporting.value = false
+  bulkSuccess.value = `Import completed: ${successCount} of ${lines.length} users created successfully`
+
+  // Refresh user list
+  await fetchUsers()
+}
+
+const closeBulkModal = () => {
+  showBulkModal.value = false
+  bulkImportData.value = ''
+  bulkError.value = ''
+  bulkSuccess.value = ''
+  bulkProgress.value = 0
+  bulkResults.value = []
 }
 </script>

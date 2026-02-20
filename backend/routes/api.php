@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 // Registration disabled - only admins can create users through User Management
 // Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/passwordless-login', [AuthController::class, 'passwordlessLogin']);
+// Apply named throttle limiter to the email check endpoint to prevent abuse
+Route::post('/check-email', [AuthController::class, 'checkEmail'])->middleware('throttle:check-email');
 
 // Public service request submission (no authentication required)
 Route::post('/service-requests', [ServiceRequestController::class, 'store']);

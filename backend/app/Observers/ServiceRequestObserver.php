@@ -27,8 +27,6 @@ class ServiceRequestObserver
 
             if ($changes['status'] === 'resolved') {
                 $action = 'resolved';
-            } elseif ($changes['status'] === 'closed') {
-                $action = 'closed';
             }
 
             // Notify the requester

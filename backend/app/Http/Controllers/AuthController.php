@@ -52,12 +52,12 @@ class AuthController extends Controller
     {
         $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
+            'password' => 'nullable|string', // Password optional; required for non-User roles
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -69,11 +69,99 @@ class AuthController extends Controller
             ]);
         }
 
+        // For User role (role_id = 3), password is optional
+        if ($user->isUser()) {
+            // User role: password is optional; use passwordless login if not provided
+            if (!$request->filled('password')) {
+                $token = $user->createToken('auth_token')->plainTextToken;
+                return response()->json([
+                    'user' => $user->load('role'),
+                    'token' => $token,
+                ]);
+            }
+            // If password provided, validate it
+            if (!Hash::check($request->password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'email' => ['The provided credentials are incorrect.'],
+                ]);
+            }
+        } else {
+            // Admin and IT Personnel: password is required
+            if (!$request->filled('password')) {
+                throw ValidationException::withMessages([
+                    'password' => ['Password is required for this account.'],
+                ]);
+            }
+            if (!Hash::check($request->password, $user->password)) {
+                throw ValidationException::withMessages([
+                    'email' => ['The provided credentials are incorrect.'],
+                ]);
+            }
+        }
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'user' => $user->load('role'),
             'token' => $token,
+        ]);
+    }
+
+    public function passwordlessLogin(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user) {
+            throw ValidationException::withMessages([
+                'email' => ['No user found with this email.'],
+            ]);
+        }
+
+        // Only allow passwordless login for regular users (role_id = 3) and active accounts
+        if (!$user->isUser() || !$user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['Passwordless login is not allowed for this account.'],
+            ]);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'user' => $user->load('role'),
+            'token' => $token,
+        ]);
+    }
+
+    /**
+     * Check email for adaptive login UI.
+     * Returns { exists: bool, role: string|null, is_active: bool|null }
+     */
+    public function checkEmail(Request $request): JsonResponse
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', $request->email)->with('role')->first();
+
+        if (!$user) {
+            return response()->json([
+                'exists' => false,
+                'role' => null,
+                'is_active' => null,
+            ]);
+        }
+
+        $roleName = $user->role ? $user->role->name : null;
+        
+        return response()->json([
+            'exists' => true,
+            'role' => $roleName,
+            'is_active' => (bool) $user->is_active,
         ]);
     }
 
